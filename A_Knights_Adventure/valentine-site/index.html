@@ -1,0 +1,695 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Quest 001: Valentine Acquired ♡</title>
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap');
+
+        :root {
+            --bg: #241b3d;
+            --panel: #38294f;
+            --pink: #ff87bd;
+            --cream: #fff0db;
+            --gold: #ffdc7d;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            background: radial-gradient(circle at 20% 10%, #5b315b, transparent 48%),
+                        linear-gradient(150deg, #241b3d, #17162d);
+            color: var(--cream);
+            font-family: 'VT323', monospace;
+            font-size: clamp(23px, 3.6vw, 30px);
+            display: grid;
+            place-items: center;
+            padding: 24px;
+            overflow-x: hidden;
+        }
+
+        body:before {
+            content: '';
+            position: fixed;
+            inset: 0;
+            opacity: .12;
+            pointer-events: none;
+            background-image: linear-gradient(#fff 1px, transparent 1px),
+                              linear-gradient(90deg, #fff 1px, transparent 1px);
+            background-size: 32px 32px;
+        }
+
+        main {
+            position: relative;
+            z-index: 1;
+            width: min(100%, 850px);
+            background: var(--panel);
+            border: 5px solid var(--cream);
+            box-shadow: 0 0 0 7px #ae6c9d, 12px 14px 0 #120e25;
+            padding: clamp(20px, 5vw, 46px);
+            min-height: 440px;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        .eyebrow,
+        .small,
+        button,
+        h1,
+        h2 {
+            font-family: 'Press Start 2P', monospace;
+        }
+
+        .eyebrow {
+            font-size: 10px;
+            color: var(--gold);
+            letter-spacing: 1px;
+            line-height: 2;
+        }
+
+        h1 {
+            font-size: clamp(18px, 3.5vw, 28px);
+            line-height: 1.8;
+            color: var(--pink);
+            margin: 18px 0;
+        }
+
+        h2 {
+            font-size: clamp(13px, 2.5vw, 20px);
+            line-height: 1.8;
+            color: var(--gold);
+        }
+
+        p {
+            line-height: 1.4;
+            margin: 15px 0;
+        }
+
+        .dialogue {
+            border: 4px solid var(--cream);
+            padding: 18px 22px;
+            background: #241a3b;
+            box-shadow: 5px 5px 0 #171025;
+            margin: 22px 0;
+        }
+
+        .options {
+            display: grid;
+            gap: 12px;
+            margin-top: 24px;
+        }
+
+        button {
+            display: block;
+            width: 100%;
+            border: 3px solid #f8cce3;
+            background: #4a315d;
+            color: var(--cream);
+            padding: 16px;
+            text-align: left;
+            font-size: clamp(10px, 1.8vw, 13px);
+            line-height: 1.8;
+            cursor: pointer;
+            box-shadow: 4px 4px 0 #1c142e;
+        }
+
+        button:hover,
+        button:focus-visible {
+            background: #9b487d;
+            transform: translate(-2px, -2px);
+            outline: 2px solid var(--gold);
+            outline-offset: 2px;
+        }
+
+        button:active {
+            transform: translate(2px, 2px);
+            box-shadow: 1px 1px 0 #1c142e;
+        }
+
+        .sound-controls {
+            display: flex;
+            justify-content: flex-end;
+            margin-bottom: 18px;
+        }
+
+        #soundToggle {
+            width: auto;
+            max-width: 100%;
+            font-size: 9px;
+            padding: 8px 10px;
+            text-align: center;
+        }
+
+        .small {
+            font-size: 10px;
+            line-height: 1.9;
+            color: #e8bcd5;
+        }
+
+        .heart-icon {
+            font-size: 55px;
+            text-align: center;
+            filter: drop-shadow(4px 4px #1b122e);
+        }
+
+        .center {
+            text-align: center;
+        }
+
+        .poem {
+            text-align: center;
+            white-space: pre-line;
+            color: #ffe4f0;
+            font-size: clamp(23px, 4vw, 32px);
+            line-height: 1.45;
+        }
+
+        .achievement {
+            border: 5px double var(--gold);
+            background: #241b36;
+            text-align: center;
+            padding: 24px 12px;
+            animation: pop .5s steps(5, end) both;
+        }
+
+        .achievement strong {
+            display: block;
+            color: var(--gold);
+            font-family: 'Press Start 2P';
+            font-size: clamp(15px, 3vw, 23px);
+            line-height: 1.7;
+        }
+
+        .achievement .trophy {
+            font-size: 65px;
+        }
+
+        .pixel {
+            position: fixed;
+            top: -45px;
+            z-index: 4;
+            pointer-events: none;
+            animation: fall linear forwards;
+        }
+
+        @keyframes fall {
+            to {
+                transform: translateY(115vh) rotate(480deg);
+                opacity: 0;
+            }
+        }
+
+        @keyframes pop {
+            from {
+                transform: scale(.7);
+                opacity: 0;
+            }
+
+            to {
+                transform: scale(1);
+                opacity: 1;
+            }
+        }
+
+        .blink {
+            animation: blink 1s steps(2, end) infinite;
+        }
+
+        @keyframes blink {
+            50% {
+                opacity: 0;
+            }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            *,
+            *:before,
+            *:after {
+                animation: none !important;
+                transition: none !important;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <main>
+
+        <div class="sound-controls">
+            <button id="soundToggle" type="button" aria-pressed="false">♫ ENABLE SOUND</button>
+        </div>
+
+        <section id="intro">
+
+            <div class="eyebrow">♡ NEW QUEST AVAILABLE ♡</div>
+
+            <div class="heart-icon">💌</div>
+
+            <h1>Hey, Darling!</h1>
+
+            <div class="dialogue">
+
+                <p>
+                    Out of every possible timeline, every random encounter,
+                    and every save file... somehow, I got lucky enough to find you.
+                </p>
+
+                <p>
+                    Every laugh, every goofy conversation, and every adventure
+                    together has become one of my favorite parts of life.
+                </p>
+
+                <p>
+                    So I spent an arguably unreasonable amount of time building
+                    a very important quest. For you. ♡
+                </p>
+
+            </div>
+
+            <button id="start">▸ ACCEPT QUEST</button>
+
+            <p class="small">
+                DIFFICULTY: EASY · REWARD: VALENTINE · CO-OP: ENABLED
+            </p>
+
+        </section>
+
+
+        <section id="question" class="hidden">
+
+            <div class="eyebrow">QUEST 001 / THE BIG QUESTION</div>
+
+            <h1>Will you be my Valentine? ♡</h1>
+
+            <div class="dialogue" id="response" aria-live="polite">
+                A wild romantic question appeared! Choose your response.
+                <span class="blink">▼</span>
+            </div>
+
+            <div class="options">
+
+                <button id="yes">▸ 1. YES! ♡</button>
+
+                <button id="no">▸ 2. No...</button>
+
+                <button id="why">▸ 3. Is this necessary?</button>
+
+            </div>
+
+            <p class="small">TIP: NUMBER KEYS 1–3 ALSO WORK!</p>
+
+        </section>
+
+
+        <section id="necessary" class="hidden">
+
+            <div class="eyebrow">OPTIONAL LORE / CRITICAL INFORMATION</div>
+
+            <h1>Is this necessary?!</h1>
+
+            <div class="dialogue">
+
+                <p>
+                    Is this necessary? IS THIS NECESSARY?! An excellent question,
+                    brave adventurer, and one which demands the full attention
+                    of every scholar, wizard, librarian, and suspiciously wise
+                    talking frog across the known kingdoms.
+
+                    In the beginning, there was darkness. Then there was light.
+                    Then there was a guy named Miles. Great guy by the way! 
+		    Then, after several billion years of cosmic development, 
+                    countless historical events, and at least fourteen occasions 
+                    on which somebody forgot to save their progress, the universe 
+                    finally arrived at the exact conditions required for this website 
+                    to exist.
+
+                    Are you seriously suggesting that we should simply ignore
+                    all that effort? Absolutely not! That would be disrespectful
+                    to the entire space-time continuum, not to mention the CSS.
+                    I mean, what kind of MONSTER would just allow this quest to
+                    remain unfinished? It must been seen ALL the way through!
+                </p>
+
+                <p>
+                    Furthermore, according to the entirely legitimate and
+                    definitely-not-made-up Royal Department of Valentine Affairs,
+                    subsection 14, paragraph B, any person fortunate enough to
+                    encounter their favorite co-op partner is legally, spiritually,
+                    emotionally, and perhaps even agriculturally obligated to make
+                    an unnecessarily elaborate declaration of affection.
+
+                    A handwritten note? Too ordinary. A simple text message?
+                    A missed opportunity. A fully functional website with
+                    dialogue, an achievement system, an original victory jingle,
+                    and a multiple-choice question whose answer is painfully 
+                    obvious? NOW we're talking. It's PERFECTLY over the top!
+
+                    The very fabric of reality depends upon this moment.
+                    Somewhere, a tiny pixelated NPC is holding its breath.
+                    The soundtrack has reached its emotional climax.
+                    The final boss has taken a personal day.
+
+                    The only remaining quest objective is for you to go back,
+                    consider the evidence, and press the obviously correct button.
+
+                    In conclusion: yes, this is necessary. In fact, it may be
+                    the single most necessary thing ever created.
+                    Thank you for attending my TED Talk. ♡
+                </p>
+
+            </div>
+
+            <button id="back">◂ RETURN TO IMPORTANT QUESTION</button>
+
+        </section>
+
+
+        <section id="achievement" class="hidden">
+
+            <div class="eyebrow center">QUEST COMPLETED!</div>
+
+            <div class="achievement" role="status" aria-live="polite">
+
+                <div class="trophy">🏆</div>
+
+                <p class="small">ACHIEVEMENT UNLOCKED</p>
+
+                <strong>VALENTINE ACQUIRED!</strong>
+
+                <p>+100 LOVE XP</p>
+
+                <p>Legendary companion recruited ♡</p>
+
+            </div>
+
+            <p class="center">
+                Loading your happy ending... <span class="blink">♥</span>
+            </p>
+
+            <button id="continue">▸ CONTINUE TO ENDING</button>
+
+        </section>
+
+
+        <section id="ending" class="hidden">
+
+            <div class="eyebrow center">♡ TRUE ENDING UNLOCKED ♡</div>
+
+            <div class="heart-icon">💖</div>
+
+            <h1 class="center">PLAYER TWO FOREVER</h1>
+
+            <div class="dialogue poem">Roses are red,
+Violets are blue,
+Of all the adventures,
+I'm glad I found My Player Two.
+
+Through boss fights and side quests,
+Through each level we roam,
+No matter the map,
+With you, I feel at home.
+
+If life is a game,
+Then one thing stays true:
+My favorite achievement
+Is getting to love you.
+
+No cheat codes required,
+No restarts, no redo,
+I'd choose in every lifetime
+To play it with you. ♡</div>
+
+            <p class="center">
+                Happy Valentine's Day, my favorite co-op partner. 💕
+            </p>
+
+            <button id="replay">↻ PLAY AGAIN</button>
+
+        </section>
+
+    </main>
+
+
+    <script>
+
+        const sections = [...document.querySelectorAll('main section')],
+              $ = id => document.getElementById(id);
+
+        let tries = 0,
+            current = 'intro',
+            timer = null;
+
+
+        function show(id) {
+            clearTimeout(timer);
+
+            current = id;
+
+            sections.forEach(s => s.classList.toggle('hidden', s.id !== id));
+
+            window.scrollTo({
+                top: 0,
+                behavior: 'instant'
+            });
+        }
+
+
+        function reset() {
+            tries = 0;
+
+            $('no').classList.remove('hidden');
+
+            $('response').textContent = 'A wild romantic question appeared! Choose your response. ▼';
+
+            show('intro');
+        }
+
+
+        $('back').onclick = () => show('question');
+
+        $('why').onclick = () => show('necessary');
+
+
+        $('no').onclick = () => {
+            tries++;
+
+            if (tries === 1)
+                $('response').textContent = 'Oops! I think you selected the wrong dialogue option by mistake! 😅 Try again!';
+
+            else if (tries === 2)
+                $('response').textContent = 'HEY! That is STILL the wrong answer! The NPC is starting to worry. 😂';
+
+            else {
+                $('response').textContent = 'ERROR 404: "NO" OPTION NOT FOUND. The game has decided for you. 😇';
+
+                $('no').classList.add('hidden');
+            }
+        };
+
+
+        // Gentle original chiptune. Use a single audio context for music and
+        // the achievement sound, unlocked by a real click or key press.
+        const soundToggle = $('soundToggle');
+        let audioCtx = null,
+            musicBus = null,
+            fxBus = null,
+            musicTimer = null,
+            musicNext = 0,
+            musicStep = 0,
+            soundWanted = true,
+            audioStarted = false;
+
+        const tune = [
+            72, 76, 79, null, 76, 74, 72, null,
+            69, 72, 76, 79, 76, 72, 69, null,
+            65, 69, 72, null, 74, 72, 69, null,
+            67, 71, 74, 76, 74, 71, 67, null,
+            72, 76, 79, 84, 79, 76, 74, null,
+            69, 72, 76, null, 79, 76, 72, null,
+            65, 69, 72, 76, 72, 69, 65, null,
+            67, 71, 74, 79, 76, 74, 72, null
+        ];
+        const bass = [48, 45, 41, 43, 48, 45, 41, 43];
+        const beat = .30;
+
+        function soundNote(midi, time, length, volume, waveform, output) {
+            if (midi === null) return;
+            const osc = audioCtx.createOscillator(),
+                  gain = audioCtx.createGain();
+            osc.type = waveform;
+            osc.frequency.value = 440 * Math.pow(2, (midi - 69) / 12);
+            gain.gain.setValueAtTime(.0001, time);
+            gain.gain.exponentialRampToValueAtTime(volume, time + .016);
+            gain.gain.exponentialRampToValueAtTime(.0001, time + length);
+            osc.connect(gain).connect(output);
+            osc.start(time);
+            osc.stop(time + length + .03);
+        }
+
+        function scheduleMusic() {
+            if (!soundWanted || !audioCtx || audioCtx.state !== 'running') return;
+            if (musicNext < audioCtx.currentTime)
+                musicNext = audioCtx.currentTime + .04;
+            while (musicNext < audioCtx.currentTime + .18) {
+                const i = musicStep % tune.length;
+                soundNote(tune[i], musicNext, .24, .032, 'triangle', musicBus);
+                if (i % 4 === 0)
+                    soundNote(bass[Math.floor(i / 8)], musicNext, .70, .018, 'triangle', musicBus);
+                if (i % 8 === 2 || i % 8 === 6)
+                    soundNote(bass[Math.floor(i / 8)] + 19, musicNext, .22, .009, 'square', musicBus);
+                musicNext += beat;
+                musicStep++;
+            }
+        }
+
+        function updateSoundLabel() {
+            const on = soundWanted && audioCtx && audioCtx.state === 'running';
+            soundToggle.textContent = on ? '♫ SOUND: ON' : (audioStarted && !soundWanted ? '♫ SOUND: OFF' : '♫ ENABLE SOUND');
+            soundToggle.setAttribute('aria-pressed', String(Boolean(on)));
+        }
+
+        async function enableSound() {
+            if (!soundWanted) return false;
+            try {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (!AudioCtx) {
+                    soundToggle.textContent = '♫ SOUND UNAVAILABLE';
+                    return false;
+                }
+                if (!audioCtx) {
+                    audioCtx = new AudioCtx();
+                    musicBus = audioCtx.createGain();
+                    fxBus = audioCtx.createGain();
+                    musicBus.gain.value = 1;
+                    fxBus.gain.value = 1;
+                    musicBus.connect(audioCtx.destination);
+                    fxBus.connect(audioCtx.destination);
+                }
+                if (audioCtx.state !== 'running') await audioCtx.resume();
+                if (!soundWanted || audioCtx.state !== 'running') return false;
+                audioStarted = true;
+                fxBus.gain.setTargetAtTime(1, audioCtx.currentTime, .015);
+                if (musicTimer === null) {
+                    musicBus.gain.cancelScheduledValues(audioCtx.currentTime);
+                    musicBus.gain.setTargetAtTime(1, audioCtx.currentTime, .025);
+                    musicNext = audioCtx.currentTime + .04;
+                    musicTimer = setInterval(scheduleMusic, 60);
+                    scheduleMusic();
+                }
+                updateSoundLabel();
+                return true;
+            } catch (error) {
+                console.warn('Valentine sound could not start:', error);
+                updateSoundLabel();
+                return false;
+            }
+        }
+
+        function muteSound() {
+            soundWanted = false;
+            if (musicTimer !== null) clearInterval(musicTimer);
+            musicTimer = null;
+            if (audioCtx) {
+                for (const bus of [musicBus, fxBus]) {
+                    bus.gain.cancelScheduledValues(audioCtx.currentTime);
+                    bus.gain.setTargetAtTime(.0001, audioCtx.currentTime, .015);
+                }
+            }
+            updateSoundLabel();
+        }
+
+        soundToggle.addEventListener('click', () => {
+            if (audioStarted && soundWanted) muteSound();
+            else {
+                soundWanted = true;
+                enableSound();
+            }
+        });
+
+        // If autoplay is unavailable, ACCEPT QUEST is the natural gesture
+        // that reliably unlocks the soundtrack. Muting stays respected.
+        $('start').onclick = () => {
+            enableSound();
+            show('question');
+        };
+
+        async function chime() {
+            if (!soundWanted || !(await enableSound())) return;
+            const t = audioCtx.currentTime + .025;
+            // Briefly lower the background so the original five-note
+            // achievement chime remains clear over the music.
+            musicBus.gain.cancelScheduledValues(t);
+            musicBus.gain.setTargetAtTime(.18, t, .025);
+            musicBus.gain.setTargetAtTime(1, t + .95, .16);
+            [72, 76, 79, 84, 88].forEach((midi, i) => {
+                soundNote(midi, t + i * .13, .20, .065, 'square', fxBus);
+            });
+        }
+
+
+        function confetti() {
+            if (matchMedia('(prefers-reduced-motion: reduce)').matches)
+                return;
+
+            for (let i = 0; i < 85; i++) {
+                let el = document.createElement('span');
+
+                el.className = 'pixel';
+                el.textContent = ['💗', '✨', '💛', '💕', '⭐'][i % 5];
+
+                el.style.left = Math.random() * 100 + 'vw';
+                el.style.fontSize = (14 + Math.random() * 23) + 'px';
+                el.style.animationDuration = (2 + Math.random() * 2.5) + 's';
+                el.style.animationDelay = Math.random() * .8 + 's';
+
+                document.body.append(el);
+
+                setTimeout(() => el.remove(), 5600);
+            }
+        }
+
+
+        $('yes').onclick = () => {
+            show('achievement');
+
+            chime();
+            confetti();
+
+            timer = setTimeout(() => show('ending'), 4800);
+        };
+
+
+        $('continue').onclick = () => show('ending');
+
+        $('replay').onclick = reset;
+
+
+        document.addEventListener('keydown', e => {
+            if (current !== 'question' || e.altKey || e.ctrlKey || e.metaKey)
+                return;
+
+            if (e.key === '1')
+                $('yes').click();
+
+            if (e.key === '2' && !$('no').classList.contains('hidden'))
+                $('no').click();
+
+            if (e.key === '3')
+                $('why').click();
+        });
+
+    </script>
+
+</body>
+
+</html>

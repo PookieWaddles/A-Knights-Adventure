@@ -1,0 +1,164 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>The Royal Delivery — Five Kingdoms of Love</title><style>
+*{box-sizing:border-box}body{margin:0;background:#171127;color:#fff1fb;font:16px/1.5 'Courier New',monospace;min-height:100vh;display:flex;justify-content:center;padding:22px 10px}main{width:min(960px,100%);text-align:center}h1{font-size:clamp(21px,4vw,34px);color:#ff9fce;margin:0 0 5px;text-shadow:3px 3px #673d72}.subtitle{margin:0 0 14px;color:#dfc8ed}#shell{position:relative;border:5px solid #ff9fce;background:#8bd7ef;box-shadow:0 10px 0 #382349,0 0 0 3px #382349;overflow:hidden}canvas{display:block;width:100%;height:auto;image-rendering:pixelated}#overlay{position:absolute;inset:0;background:#171127d9;display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto}#overlay.hidden{display:none}.panel{max-width:630px;width:100%;padding:20px;background:#302346;border:4px solid #f6a4d4;box-shadow:7px 7px 0 #140e20}.panel h2{margin:0 0 10px;color:#ffdd87;font-size:clamp(19px,3vw,27px)}.panel p{margin:9px 0 15px}.actions{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}button{font:700 15px 'Courier New',monospace;padding:11px 16px;color:#301e3d;background:#ffadd5;border:3px solid #ffe6f3;cursor:pointer;box-shadow:3px 3px #151022}button:hover,button:focus-visible{background:#ffe18d;outline:2px solid #fff}#hud{display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap;margin:14px 0 6px;color:#ffdbec;font-weight:bold}#message{min-height:45px;padding:10px;background:#302346;border:2px solid #63436e;margin:10px 0}.hint{color:#cab6da;font-size:13px}kbd{background:#59436c;padding:2px 6px;border-radius:3px}.heart{color:#ff9ac8}
+</style></head><body><main><h1>💌 THE ROYAL DELIVERY 👑</h1><p class="subtitle">Five Kingdoms of Love • A tiny knight's very important quest</p><div id="shell"><canvas id="game" width="800" height="440" aria-label="Pixel platformer game"></canvas><div id="overlay"><div class="panel" id="panel"></div></div></div><div id="hud"><span id="levelLabel">CHOOSE YOUR QUEST</span><span id="heartLabel">♡ ♡ ♡</span><span id="timeLabel">00:00</span><button id="musicToggle" type="button" aria-pressed="false" style="padding:3px 9px;font-size:12px">♫ MUSIC: OFF</button></div><div id="message" aria-live="polite">A royal letter is waiting to be delivered.</div><p class="hint">Move: <kbd>A</kbd>/<kbd>D</kbd> or ←/→ &nbsp; Jump: <kbd>W</kbd>/<kbd>↑</kbd>/<kbd>Space</kbd> &nbsp; Pause: <kbd>P</kbd> &nbsp; Restart level: <kbd>R</kbd><br>Collect every heart for a secret achievement! Press <kbd>S</kbd> or <kbd>↓</kbd> at the exit door. Touch a glowing checkpoint to save your progress. No game overs!</p><script>
+'use strict';
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d'),overlay=document.getElementById('overlay'),panel=document.getElementById('panel'),message=document.getElementById('message'),levelLabel=document.getElementById('levelLabel'),heartLabel=document.getElementById('heartLabel'),timeLabel=document.getElementById('timeLabel');ctx.imageSmoothingEnabled=false;
+const W=800,H=440,groundY=370,keys={},levelNames=['The Flower Fields','The Enchanted Forest','Crystal Caverns','Sunset Bridge','The Royal Castle'];
+const palettes=[{sky:'#8cdaf2',far:'#b9e8c8',near:'#75bb9d',dirt:'#a56b4c',grass:'#75d77e',accent:'#ffb5d7'}, {sky:'#80b8b4',far:'#5e9b8a',near:'#346f65',dirt:'#795a49',grass:'#73c777',accent:'#ffd98c'}, {sky:'#292b59',far:'#46427d',near:'#383461',dirt:'#615474',grass:'#b28fe8',accent:'#80f0ef'}, {sky:'#f5a2b4',far:'#c57eaa',near:'#86699e',dirt:'#a17676',grass:'#ffd18b',accent:'#fff0ae'}, {sky:'#9284c8',far:'#a5a0d2',near:'#7775a9',dirt:'#82748f',grass:'#e9b1e1',accent:'#ffe8a4'}];
+let difficulty='easy',route=[0,1,4],stage=0,world=null,player=null,cam=0,mode='menu',frames=0,seconds=0,last=0,heartCount=0,deathCount=0,particles=[],transition=0,finishPending=false,checkpointFlash=0,collectedHearts=new Set(),totalHearts=0,exitHint=false,tutorialVisible=false;const rand=(seed)=>{let x=Math.sin(seed*127.1+13.7)*43758.5453;return x-Math.floor(x)};
+function show(title,body,buttons){mode='overlay';overlay.classList.remove('hidden');panel.replaceChildren();const h=document.createElement('h2');h.textContent=title;panel.append(h);const p=document.createElement('p');p.innerHTML=body;panel.append(p);const row=document.createElement('div');row.className='actions';for(const [label,action] of buttons){const b=document.createElement('button');b.textContent=label;b.addEventListener('click',action);row.append(b)}panel.append(row)}
+function hide(){overlay.classList.add('hidden');mode='play'}
+function welcome(){show('♡ SELECT YOUR ADVENTURE ♡','The kingdom needs a brave knight to deliver a very important letter to the princess.<br><br><strong>EASY:</strong> 3 friendly levels · fewer slimes<br><strong>HARD:</strong> 5 levels · more slimes and trickier jumps<br><br>Every path leads to the same happy ending. 💌',[['♡ EASY — 3 LEVELS',()=>start('easy')],['⚔ HARD — 5 LEVELS',()=>start('hard')]])}
+function start(d){startMusic();difficulty=d;route=d==='easy'?[0,1,4]:[0,1,2,3,4];stage=0;heartCount=0;deathCount=0;seconds=0;frames=0;collectedHearts.clear();totalHearts=route.reduce((sum,t)=>sum+terrainRecipes[t].widths.length-1+Math.floor((terrainRecipes[t].widths.length-1)/2),0);loadLevel();hide()}
+// Hand-authored terrain recipes: each stage has its own rhythm and geometry.
+// Gap sizes stay within the knight's jump range, even on Hard.
+const terrainRecipes=[
+ {widths:[490,400,370,410,380,420,360],gaps:[46,58,55,66,62,65],heights:[0,0,0,0,0,0,0],enemyEvery:3},
+ {widths:[440,320,280,350,265,320,280,360],gaps:[65,72,77,76,85,76,82],heights:[0,0,0,0,0,0,0,0],enemyEvery:2},
+ {widths:[440,275,245,255,230,275,240,270,300],gaps:[74,85,93,88,100,95,92,85],heights:[0,0,0,0,0,0,0,0,0],enemyEvery:2},
+ {widths:[420,240,255,215,245,220,260,225,245,320],gaps:[80,93,100,97,105,96,108,95,85],heights:[0,0,0,0,0,0,0,0,0,0],enemyEvery:1},
+ {widths:[440,240,215,225,210,245,200,235,220,260,330],gaps:[86,97,105,96,110,100,112,102,106,90],heights:[0,0,0,0,0,0,0,0,0,0,0],enemyEvery:1}
+];
+function loadLevel(){
+ const theme=route[stage],hard=difficulty==='hard',recipe=terrainRecipes[theme];
+ let segments=[],x=0;
+ recipe.widths.forEach((width,i)=>{if(i)x+=recipe.gaps[i-1]+(hard&&theme>0?4:0);segments.push({x,w:width,y:groundY+recipe.heights[i]});x+=width});
+ let length=x+75;const platforms=[],slimes=[],hearts=[],checkpoints=[];
+ for(let j=1;j<segments.length;j++){
+   const s=segments[j],prev=segments[j-1],gap=s.x-(prev.x+prev.w);
+   // Bridges and high ledges vary per stage rather than repeating one pattern.
+   if(theme===0){if(j===2||j===5)platforms.push({x:prev.x+prev.w-20,y:groundY-77,w:gap+45});}
+   if(theme===1){if(j%2===1)platforms.push({x:prev.x+prev.w-18,y:groundY-86-(j%3)*13,w:gap+43});if(j===4||j===6)platforms.push({x:s.x+42,y:groundY-113,w:105});}
+   if(theme===2){platforms.push({x:prev.x+prev.w-15,y:groundY-96-(j%2)*19,w:gap+30});if(j%3===0)platforms.push({x:s.x+38,y:groundY-155,w:100});}
+   if(theme===3){if(j%2===0)platforms.push({x:prev.x+prev.w-16,y:groundY-104,w:gap+32});if(j%3===1)platforms.push({x:s.x+25,y:groundY-142,w:94});}
+   if(theme===4){
+     // Mixed castle obstacles: open jumps, low bridges, staggered ledges, and
+     // occasional elevated heart routes. All heights are below the jump limit.
+     const bridgeHeights={1:76,3:90,5:72,7:84,9:79};
+     if(bridgeHeights[j]!==undefined){
+       const rise=bridgeHeights[j];
+       platforms.push({x:prev.x+prev.w-16,y:groundY-rise,w:gap+32});
+     }
+     // These are optional ledges on the destination island, not a repeating
+     // staircase. Keep clear space after bridges to drop for land hearts.
+     const ledges={2:{offset:151,rise:94,width:64},4:{offset:155,rise:105,width:62},
+                   6:{offset:150,rise:88,width:60},8:{offset:154,rise:103,width:64}};
+     if(ledges[j]){
+       const l=ledges[j];
+       platforms.push({x:s.x+l.offset,y:groundY-l.rise,w:l.width,optional:true});
+     }
+   }
+   if(j%recipe.enemyEvery===0||theme>=3&&j%2===1){
+     slimes.push({x:s.x+Math.min(80,s.w/3),min:s.x+22,max:s.x+s.w-40,dir:j%2?1:-1,speed:(hard?1.35:.82)+theme*.16,y:groundY-23});
+   }
+   if(theme===4&&j%3===0)slimes.push({x:s.x+s.w-78,min:s.x+30,max:s.x+s.w-35,dir:-1,speed:hard?1.85:1.1,y:groundY-23});
+   hearts.push({x:prev.x+prev.w+gap/2,y:groundY-118-(j%2)*18,id:`${stage}-gap-${j}`,taken:collectedHearts.has(`${stage}-gap-${j}`)});
+   if(j%2===0)hearts.push({x:s.x+Math.min(110,s.w/2),y:groundY-62-(j%3)*18,id:`${stage}-land-${j}`,taken:collectedHearts.has(`${stage}-land-${j}`)});
+   if(j===Math.floor(segments.length/2))checkpoints.push({x:s.x+36,y:groundY-46,active:false});
+ }
+ // Keep the entire exit structure safely on solid ground, with room to approach the door.
+  // Castle safety pass: optional ledges must never merge with bridges.
+  // Keep a visible 48px horizontal gap between platforms at nearby heights.
+  if(theme===4){
+    platforms.sort((a,b)=>a.x-b.x);
+    for(let i=platforms.length-1;i>=0;i--){
+      const current=platforms[i];
+      const close=platforms.some((other,k)=>k!==i &&
+        Math.abs(other.y-current.y)<62 &&
+        current.x<other.x+other.w+48 &&
+        current.x+current.w>other.x-48);
+      if(current.optional && close)platforms.splice(i,1);
+    }
+  }
+ const lastGround=segments[segments.length-1];lastGround.w+=155;length+=155;
+ world={theme,length,segments,platforms,slimes,hearts,checkpoints,exitX:length-205};
+ player={x:60,y:groundY-34,w:24,h:34,vx:0,vy:0,on:false,coyote:0,jumpBuffer:0,spawnX:60,spawnY:groundY-34,inv:0};
+ cam=0;particles=[];checkpointFlash=0;finishPending=false;exitHint=false;tutorialVisible=true;
+ levelLabel.textContent=`LEVEL ${stage+1}/${route.length} — ${levelNames[theme].toUpperCase()}`;
+ message.textContent=theme===4?'The princess is waiting at the castle! 💗':`Find the exit to ${stage===route.length-2?'the Royal Castle':levelNames[route[stage+1]]}!`;
+ updateHud();
+}
+function updateHud(){heartLabel.textContent=`♥ ${heartCount}/${totalHearts}  |  ↻ ${deathCount}`;timeLabel.textContent=`${String(Math.floor(seconds/60)).padStart(2,'0')}:${String(Math.floor(seconds%60)).padStart(2,'0')}`}
+function rect(x,y,w,h,color){ctx.fillStyle=color;ctx.fillRect(Math.round(x-cam),Math.round(y),Math.ceil(w),Math.ceil(h))}function box(x,y,w,h,color){ctx.fillStyle=color;ctx.fillRect(Math.round(x),Math.round(y),Math.ceil(w),Math.ceil(h))}function overlap(a,b){return a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y}
+function respawn(){playSfx('death');deathCount++;player.x=player.spawnX;player.y=player.spawnY;player.vy=0;player.vx=0;player.inv=70;message.textContent=['The knight took a romantic detour. Try again! ♡','The royal mail service refuses to give up!','The princess is worth another attempt!'][deathCount%3];updateHud()}
+function advance(){if(finishPending)return;finishPending=true;const lastLevel=stage===route.length-1;playSfx(lastLevel?'princess':'level');if(lastLevel){const perfect=heartCount===totalHearts;show('🏆 QUEST COMPLETE — LETTER DELIVERED!',(perfect?'<strong>🔑 ACHIEVEMENT UNLOCKED: KEY TO MY HEART! 💖</strong><br>You found every single heart!<br><br>':'')+'<strong>Princess:</strong> “You crossed entire kingdoms... just to bring me a letter?”<br><br><strong>Knight:</strong> “Every jump, every slime, every detour was worth it. I would choose this adventure with you every time.”<br><br>💌 <strong>YOUR REAL LETTER AWAITS!</strong><br>The royal delivery is complete. Now it’s time to open your letter. ♡<br><br>♡ '+heartCount+'/'+totalHearts+' hearts collected · '+deathCount+' little detours · '+timeLabel.textContent+'',[['💌 OPEN THE LETTER ♡',()=>{stopMusic();window.location.assign('./valentine-site/index.html')}],['PLAY AGAIN ♡',welcome]])}else{const next=levelNames[route[stage+1]];show('✦ LEVEL COMPLETE! ✦',`The knight safely reached the exit!<br><br>Next destination: <strong>${next}</strong><br><br>♥ Hearts collected: ${heartCount}<br>Keep that letter safe!`,[['CONTINUE →',()=>{stage++;loadLevel();hide()}],['RESTART ADVENTURE',welcome]])}}
+function update(dt){if(mode!=='play')return;seconds+=dt/60;frames++;const move=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0);player.vx=move*3.65;const jump=keys.KeyW||keys.ArrowUp||keys.Space;if(jump)player.jumpBuffer=7;else player.jumpBuffer=Math.max(0,player.jumpBuffer-1);if(player.on)player.coyote=7;else player.coyote=Math.max(0,player.coyote-1);if(player.jumpBuffer&&player.coyote){player.vy=-11.7;player.on=false;player.coyote=0;player.jumpBuffer=0}
+// Solid platform collision: sides, ceilings, and tops all block the knight.
+// Move horizontally first, then vertically to avoid passing through ledges.
+const solids=[...world.segments.map(s=>({x:s.x,y:s.y,w:s.w,h:H-s.y+200})),...world.platforms.map(p=>({...p,h:17}))];
+const oldX=player.x;
+player.x=Math.max(0,Math.min(world.length-player.w,player.x+player.vx));
+for(const p of solids){if(overlap(player,p)){
+ if(player.vx>0&&oldX+player.w<=p.x+2)player.x=p.x-player.w;
+ else if(player.vx<0&&oldX>=p.x+p.w-2)player.x=p.x+p.w;
+}}
+const oldY=player.y;player.vy=Math.min(13,player.vy+.53);player.y+=player.vy;player.on=false;
+for(const p of solids){if(overlap(player,p)){
+ if(player.vy>=0&&oldY+player.h<=p.y+3){player.y=p.y-player.h;player.vy=0;player.on=true}
+ else if(player.vy<0&&oldY>=p.y+p.h-3){player.y=p.y+p.h;player.vy=0}
+}}
+if(player.y>H+80){respawn();return}for(const slime of world.slimes){slime.x+=slime.speed*slime.dir;if(slime.x>slime.max||slime.x<slime.min){slime.x=Math.max(slime.min,Math.min(slime.max,slime.x));slime.dir*=-1}if(player.inv===0&&overlap(player,{x:slime.x,y:slime.y,w:29,h:23})){respawn();return}}
+for(const heart of world.hearts){if(!heart.taken&&overlap(player,{x:heart.x-10,y:heart.y-10,w:20,h:20})){heart.taken=true;if(!collectedHearts.has(heart.id)){collectedHearts.add(heart.id);heartCount++}try{playSfx('heart')}catch(audioError){console.warn('Heart audio unavailable:',audioError)}updateHud();for(let j=0;j<7;j++)particles.push({x:heart.x,y:heart.y,vx:(rand(j+frames)-.5)*4,vy:-rand(j+frames+3)*4,life:28})}}
+for(const cp of world.checkpoints){
+ if(!cp.active&&player.x+player.w>cp.x-12&&player.x<cp.x+32&&player.y+player.h>cp.y&&player.y<groundY){
+   cp.active=true;try{playSfx('checkpoint')}catch(audioError){console.warn('Checkpoint audio unavailable:',audioError)}player.spawnX=cp.x;player.spawnY=groundY-player.h;
+   checkpointFlash=115;message.textContent='✨ CHECKPOINT ACTIVATED! Progress saved!';
+   for(let j=0;j<35;j++)particles.push({x:cp.x+14,y:cp.y+12,vx:(rand(j+frames)-.5)*8,vy:-rand(j+frames+9)*7,life:32+Math.floor(rand(j+91)*22)});
+ }
+}
+if(checkpointFlash>0)checkpointFlash--;
+if(player.inv)player.inv--;for(const p of particles){p.x+=p.vx;p.y+=p.vy;p.vy+=.12;p.life--}particles=particles.filter(p=>p.life>0);cam=Math.max(0,Math.min(world.length-W,player.x-235));// Only enter through the doorway when standing nearby and pressing down.
+const doorX=world.theme===4?world.length-235+76:world.exitX+15;
+const doorW=world.theme===4?54:43;
+const nearDoor=player.x+player.w>doorX-9&&player.x<doorX+doorW+9&&player.y+player.h>=groundY-7;
+if(nearDoor){if(!exitHint){message.textContent='🚪 Door reached! Press S or ↓ to enter.';exitHint=true}
+ if(keys.KeyS||keys.ArrowDown){keys.KeyS=false;keys.ArrowDown=false;advance()}
+}else exitHint=false;if(move||jump||keys.KeyS||keys.ArrowDown)tutorialVisible=false;if(frames%30===0)updateHud()}
+function backdrop(){const t=world?world.theme:0,p=palettes[t];box(0,0,W,H,p.sky);if(t===2){for(let i=0;i<45;i++){let x=(i*137+37)%W,y=(i*61+17)%280;box(x,y,2,2,i%2?'#a7b5ff':'#f3dbff')}}else{for(let i=0;i<9;i++){let x=((i*180-(cam*.18)%1620)+1620)%1620-120,y=43+(i%3)*28;box(x,y,72,18,'#fff2fa');box(x+14,y-13,44,14,'#fff2fa')}}for(let i=0;i<15;i++){let x=i*140-(cam*.22%140);box(x,255+(i%3)*12,105,140,p.far)}for(let i=0;i<18;i++){let x=i*110-(cam*.43%110);if(t===1){box(x+36,205,24,170,'#4e6658');box(x,173,95,90,'#326e5d');box(x+13,149,69,36,'#43846b')}else if(t===2){box(x+15,300,36,70,'#75a4c8');box(x+24,264,19,42,'#9de3df')}else if(t===4){box(x+14,250,65,130,'#c4a5ce');box(x+23,226,48,27,'#e8c2e5')}else{box(x,295+(i%2)*12,105,100,p.near)}}}
+function scenery(){const p=palettes[world.theme];for(const s of world.segments){rect(s.x,s.y,s.w,H-s.y,p.dirt);rect(s.x,s.y,s.w,12,p.grass);for(let x=s.x+15;x<s.x+s.w-10;x+=48){rect(x,s.y+28,12,7,'#ffffff22');if(world.theme===0||world.theme===3){rect(x+7,s.y-12,4,12,'#347f60');rect(x+3,s.y-18,12,8,x%2?'#ffd685':'#ff95c7')}}}for(const pl of world.platforms){rect(pl.x,pl.y,pl.w,17,p.dirt);rect(pl.x,pl.y,pl.w,7,p.grass);rect(pl.x+12,pl.y+10,9,5,'#ffffff44')}
+for(const cp of world.checkpoints){rect(cp.x,cp.y,5,46,'#f8e4a4');rect(cp.x+5,cp.y,28,18,cp.active?'#ffda68':'#ff8ebf');rect(cp.x+10,cp.y+5,9,8,cp.active?'#fff7c9':'#fff1fa')}
+for(const heart of world.hearts)if(!heart.taken){let y=heart.y+Math.sin(frames*.075+heart.x)*3;rect(heart.x-7,y-5,6,6,'#ff4d9e');rect(heart.x+2,y-5,6,6,'#ff4d9e');rect(heart.x-10,y+1,21,7,'#ff4d9e');rect(heart.x-6,y+8,14,5,'#ff4d9e');rect(heart.x-2,y+13,6,4,'#ff4d9e')}
+for(const s of world.slimes){rect(s.x,s.y+6,29,17,'#f584c7');rect(s.x+5,s.y,19,11,'#f584c7');rect(s.x+6,s.y+9,5,5,'#30233c');rect(s.x+19,s.y+9,5,5,'#30233c');rect(s.x+11,s.y+18,8,3,'#d9479a')}
+if(world.theme===4){let cx=world.length-235;rect(cx,174,205,196,'#bd9dcb');rect(cx+20,148,47,50,'#bd9dcb');rect(cx+142,148,47,50,'#bd9dcb');rect(cx,174,205,13,'#ffe1eb');rect(cx+76,287,54,83,'#60446e');rect(cx+118,327,5,6,'#ffdb86');rect(cx+30,218,21,29,'#ffdf93');rect(cx+151,218,21,29,'#ffdf93');const px=world.length-94;rect(px,322,30,48,'#ff85b4');rect(px+5,307,20,20,'#ffd7ba');rect(px+3,300,24,8,'#f9d35f');rect(px+6,295,4,7,'#f9d35f');rect(px+19,295,4,7,'#f9d35f');rect(px+19,315,3,3,'#3b2b45')}
+else{const ex=world.exitX;rect(ex,groundY-74,78,74,world.theme===0?'#785d56':world.theme===1?'#514966':world.theme===2?'#97d9e7':'#a68baf');rect(ex+15,groundY-54,43,54,'#302440');rect(ex+48,groundY-28,5,6,'#ffdb86');rect(ex-5,groundY-79,87,12,p.accent);rect(ex+26,groundY-100,7,21,'#ffedc7');rect(ex+32,groundY-100,30,16,'#ff8ec2')}
+for(const pt of particles)rect(pt.x,pt.y,5,5,'#ffe3a0')}
+function knight(){if(player.inv&&frames%8<4)return;const x=player.x,y=player.y;rect(x+2,y+13,21,21,'#6179bf');rect(x+5,y,17,18,'#dfe3f0');rect(x+17,y+8,4,4,'#2e3049');rect(x+20,y+21,13,9,'#fff3d8');rect(x+23,y+24,8,2,'#ec85b3');rect(x+4,y+31,7,6,'#3d3b59');rect(x+16,y+31,7,6,'#3d3b59');rect(x-4,y+17,7,9,'#ffdb8c')}
+function render(){backdrop();if(world){scenery();knight();if(tutorialVisible){box(170,155,460,90,'#271a45e8');ctx.fillStyle='#fff0fa';ctx.textAlign='center';ctx.font='bold 20px monospace';ctx.fillText('WASD / ARROW KEYS TO MOVE',400,193);ctx.font='15px monospace';ctx.fillText('W / UP / SPACE TO JUMP',400,222);ctx.textAlign='left'}const dx=world.theme===4?world.length-235+76:world.exitX+15;if(player.x+player.w>dx-9&&player.x<dx+(world.theme===4?54:43)+9&&player.y+player.h>=groundY-7){box(232,100,336,54,'#271a45e8');ctx.fillStyle='#ffe18d';ctx.font='bold 20px monospace';ctx.textAlign='center';ctx.fillText('S / ↓ TO CONTINUE',400,134);ctx.textAlign='left'}if(checkpointFlash>0){box(244,73,312,58,'#2a1b4bdd');ctx.fillStyle='#ffe08b';ctx.font='bold 27px monospace';ctx.textAlign='center';ctx.fillText('✦ CHECKPOINT! ✦',400,111);ctx.textAlign='left'}}box(0,0,W,38,'#271d49bb');ctx.fillStyle='#fff0fa';ctx.font='bold 16px monospace';ctx.fillText(world?`✉ ${levelNames[world.theme].toUpperCase()}`:'✉ THE ROYAL DELIVERY',15,25);ctx.textAlign='right';ctx.fillText(world?`STAGE ${stage+1}/${route.length}`:'♡ START YOUR QUEST',W-15,25);ctx.textAlign='left'}
+function loop(now){const dt=last?Math.min(2,(now-last)/16.6667):1;last=now;if(mode==='play')update(dt);render();requestAnimationFrame(loop)}
+// Original, gentle 8-bit melody
+const musicToggle=document.getElementById('musicToggle');let audioCtx=null,musicOn=false,musicStep=0,musicNext=0,musicTimer=null;
+let sfxBusyUntil=0, lastSfxKind='', musicDuckUntil=0;
+const melody=[64,67,71,76,71,67,69,72,76,79,76,72,67,71,74,79,74,71,64,67,72,76,72,67,69,72,74,76,74,72,67,null];
+const bass=[48,48,53,53,45,45,43,43];
+function note(midi,when,duration,volume,type='square'){
+ if(midi===null||!audioCtx)return;
+ const osc=audioCtx.createOscillator(),gain=audioCtx.createGain();osc.type=type;osc.frequency.value=440*Math.pow(2,(midi-69)/12);
+ gain.gain.setValueAtTime(0.0001,when);gain.gain.exponentialRampToValueAtTime(volume,when+.012);gain.gain.exponentialRampToValueAtTime(.0001,when+duration);
+ osc.connect(gain).connect(audioCtx.destination);osc.start(when);osc.stop(when+duration+.025);
+}
+// Original, short chiptune sound effects. Share the music's mute control.
+function playSfx(kind){
+ if(!musicOn||!audioCtx||audioCtx.state!=='running')return;
+ const t=audioCtx.currentTime+.012;
+ const patterns={
+  heart:[[79,0,.085,'square'],[86,.09,.15,'square']],
+  checkpoint:[[72,0,.10,'triangle'],[76,.11,.11,'square'],[84,.24,.24,'square']],
+  death:[[67,0,.12,'triangle'],[62,.13,.12,'triangle'],[55,.27,.15,'square'],[48,.43,.24,'triangle']],
+  level:[[67,0,.11,'square'],[72,.13,.11,'square'],[76,.27,.13,'square'],[79,.44,.27,'triangle']],
+  princess:[[60,0,.18,'sawtooth'],[64,.20,.18,'sawtooth'],[67,.40,.18,'sawtooth'],[72,.60,.30,'sawtooth'],[76,.94,.19,'sawtooth'],[79,1.16,.21,'sawtooth'],[84,1.40,.68,'sawtooth']]
+ };
+ const sequence=patterns[kind]||[];
+ if(sequence.length){
+   sfxBusyUntil=t+Math.min(.42,sequence.at(-1)[1]+sequence.at(-1)[2]);
+   musicDuckUntil=t+(kind==='princess'?2.2:.6);
+ }
+ for(const [pitch,offset,duration,wave] of sequence){
+  note(pitch,t+offset,duration,kind==='princess'?.026:.045,wave);
+ }
+}
+function scheduleMusic(){if(!musicOn||!audioCtx)return;while(musicNext<audioCtx.currentTime+.18){const i=musicStep%melody.length;note(melody[i],musicNext,.16,musicNext<musicDuckUntil?.0108:.0135);if(i%4===0)note(bass[Math.floor(i/4)%bass.length],musicNext,.3,musicNext<musicDuckUntil?.0054:.00675,'triangle');musicStep++;musicNext+=.205}}
+function stopMusic(){musicOn=false;if(musicTimer){clearInterval(musicTimer);musicTimer=null}musicToggle.textContent='♫ MUSIC: OFF';musicToggle.setAttribute('aria-pressed','false')}
+function startMusic(){try{const AudioContextClass=window.AudioContext||window.webkitAudioContext;if(!AudioContextClass){musicToggle.textContent='♫ MUSIC UNAVAILABLE';return}if(!audioCtx)audioCtx=new AudioContextClass();audioCtx.resume();if(musicOn)return;musicOn=true;musicNext=audioCtx.currentTime+.05;musicToggle.textContent='♫ MUSIC: ON';musicToggle.setAttribute('aria-pressed','true');musicTimer=setInterval(scheduleMusic,65);scheduleMusic()}catch(err){stopMusic()}}
+musicToggle.addEventListener('click',()=>musicOn?stopMusic():startMusic());
+addEventListener('keydown',e=>{if(mode!=='play'&&e.code==='Space'&&e.target instanceof HTMLButtonElement)return;if(['ArrowUp','ArrowLeft','ArrowRight','ArrowDown','Space','KeyW','KeyA','KeyD','KeyS','KeyP','KeyR'].includes(e.code))e.preventDefault();keys[e.code]=true;if(e.repeat)return;if(e.code==='KeyP'){if(mode==='play')show('⏸ QUEST PAUSED','The princess can wait a moment. Take your time!',[['RESUME',hide],['RESTART LEVEL',()=>{loadLevel();hide()}],['MAIN MENU',welcome]]);else if(panel.textContent.includes('QUEST PAUSED'))hide()}if(e.code==='KeyR'&&mode==='play')loadLevel()});addEventListener('keyup',e=>keys[e.code]=false);addEventListener('blur',()=>Object.keys(keys).forEach(k=>keys[k]=false));welcome();requestAnimationFrame(loop);
+</script></main></body></html>
